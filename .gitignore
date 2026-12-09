@@ -1,0 +1,26 @@
+# Python virtual environment & caches
+.venv/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+
+# Environment secrets
+.env
+
+# Runtime data, uploads, thumbnails, SQLite DB, EasyOCR weights
+data/
+
+# Downloaded Tesseract models (see README.md for setup)
+tessdata/
+
+# Earlier Node.js prototype dependencies & generated outputs
+node_modules/
+Tamil_Extracted_Text.docx
+Tamil_Extracted_Text.txt
+
+# Raw working screenshots in root (sample fixture is kept in tests/fixtures/)
+/Screenshot_*.jpg
+
+# Generated synthetic benchmark artifacts (regenerated via eval/benchmark.py)
+eval/synthetic_data/
+eval/benchmark_results.json

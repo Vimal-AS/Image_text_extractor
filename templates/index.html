@@ -1,0 +1,323 @@
+<!doctype html>
+<html lang="ta">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>TamilOCR Batch — Local Tamil &amp; English Image-to-Text</title>
+  <link rel="icon" href="data:,">
+  <link rel="stylesheet" href="/static/css/styles.css">
+</head>
+<body>
+  <header class="topbar">
+    <div class="topbar-inner">
+      <div class="brand">
+        <span class="brand-badge">அ</span>
+        <div>
+          <h1>TamilOCR Batch</h1>
+          <p class="subtitle">Local offline OCR for Tamil &amp; English screenshots (127.0.0.1)</p>
+        </div>
+      </div>
+      <nav class="nav-tabs" aria-label="Main views">
+        <button id="tab-upload" class="nav-btn active" type="button">Upload</button>
+        <button id="tab-batch" class="nav-btn" type="button">Batch</button>
+        <button id="tab-review" class="nav-btn" type="button">Review</button>
+        <button id="tab-settings" class="nav-btn" type="button">Settings</button>
+        <button id="btn-clear-all" class="btn-danger-outline" type="button">Clear All Data</button>
+      </nav>
+    </div>
+  </header>
+
+  <main class="container">
+    <div id="toast-bar" class="toast hidden" role="status" aria-live="polite"></div>
+
+    <!-- UPLOAD VIEW -->
+    <section id="view-upload" class="view active">
+      <div class="card">
+        <div class="card-header">
+          <h2>Upload Screenshots / Images</h2>
+          <span id="health-pill" class="pill">Checking engines...</span>
+        </div>
+        <p class="hint" id="limits-hint">
+          Supports PNG, JPG, JPEG, WEBP, BMP, TIFF · Max 300 files/batch · Max 20 MB/file · Max 12000 px · Natural filename sort preserved.
+        </p>
+
+        <div class="form-row">
+          <label for="batch-name-input">Batch Name</label>
+          <input id="batch-name-input" type="text" placeholder="e.g. TN EMIS Science Questions (267)">
+        </div>
+
+        <div id="drop-zone" class="drop-zone" tabindex="0">
+          <p class="drop-title">Drag &amp; drop screenshots here</p>
+          <p class="drop-sub">Images stay on this machine by default (no external upload)</p>
+          <div class="picker-row">
+            <label class="btn btn-primary" for="file-picker">Select Files</label>
+            <input id="file-picker" type="file" multiple accept=".png,.jpg,.jpeg,.webp,.bmp,.tif,.tiff,image/*" hidden>
+            <label class="btn btn-secondary" for="folder-picker">Select Folder</label>
+            <input id="folder-picker" type="file" webkitdirectory directory multiple hidden>
+          </div>
+        </div>
+
+        <div id="selected-summary" class="selected-summary hidden">
+          <span id="selected-count-text">0 files selected</span>
+          <div class="action-group">
+            <button id="btn-clear-selection" class="btn btn-ghost" type="button">Clear Selection</button>
+            <button id="btn-start-batch" class="btn btn-primary" type="button">Start OCR Batch</button>
+          </div>
+        </div>
+
+        <div id="upload-errors-box" class="alert-box hidden">
+          <h3>Rejected Files</h3>
+          <ul id="upload-errors-list"></ul>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-header">
+          <h2>Saved Batches</h2>
+          <button id="btn-refresh-batches" class="btn btn-ghost" type="button">Refresh</button>
+        </div>
+        <div id="batches-list" class="batches-list"></div>
+      </div>
+    </section>
+
+    <!-- BATCH VIEW -->
+    <section id="view-batch" class="view hidden">
+      <div class="card">
+        <div class="card-header wrap">
+          <div>
+            <h2 id="batch-title">Batch</h2>
+            <p id="batch-meta" class="hint"></p>
+          </div>
+          <div class="action-group wrap">
+            <button id="btn-rerun-batch" class="btn btn-secondary" type="button">Re-run Batch</button>
+            <button id="btn-delete-batch" class="btn btn-danger-outline" type="button">Delete Batch</button>
+          </div>
+        </div>
+
+        <div class="progress-wrap">
+          <div class="progress-track">
+            <div id="batch-progress-bar" class="progress-fill" style="width: 0%"></div>
+          </div>
+          <div class="progress-stats">
+            <span id="batch-progress-text">0 / 0</span>
+            <span id="batch-eta-text">ETA: --</span>
+          </div>
+        </div>
+
+        <div id="completeness-box" class="completeness-box hidden"></div>
+
+        <!-- Global Crop Sliders + Live Preview -->
+        <details class="crop-panel">
+          <summary>Batch Crop Sliders &amp; Live Preview (Top % / Bottom %)</summary>
+          <div class="crop-panel-body">
+            <div class="crop-controls">
+              <label>
+                <input id="global-crop-auto" type="checkbox" checked> Auto-detect UI chrome bars
+              </label>
+              <div class="slider-row">
+                <label for="global-crop-top">Top Crop %: <span id="global-crop-top-val">0</span>%</label>
+                <input id="global-crop-top" type="range" min="0" max="45" step="0.5" value="10">
+              </div>
+              <div class="slider-row">
+                <label for="global-crop-bottom">Bottom Crop %: <span id="global-crop-bottom-val">0</span>%</label>
+                <input id="global-crop-bottom" type="range" min="0" max="45" step="0.5" value="13">
+              </div>
+              <button id="btn-apply-batch-crop" class="btn btn-primary" type="button">Apply Crop &amp; Re-run Batch</button>
+            </div>
+            <div class="crop-preview-stage">
+              <div class="crop-preview-frame">
+                <img id="global-crop-preview-img" alt="Crop preview">
+                <div id="global-crop-top-shade" class="crop-shade top"></div>
+                <div id="global-crop-bottom-shade" class="crop-shade bottom"></div>
+              </div>
+            </div>
+          </div>
+        </details>
+
+        <!-- Exports Toolbar -->
+        <div class="toolbar wrap">
+          <div class="filter-bar" role="group" aria-label="Filter images">
+            <button class="filter-btn active" data-filter="all" type="button">All</button>
+            <button class="filter-btn" data-filter="needs-review" type="button">Needs Review</button>
+            <button class="filter-btn" data-filter="failed" type="button">Failed</button>
+            <button class="filter-btn" data-filter="no-text" type="button">No Text</button>
+            <button class="filter-btn" data-filter="duplicates" type="button">Duplicates</button>
+          </div>
+          <div class="search-wrap">
+            <input id="batch-search" type="search" placeholder="Search Tamil or filename...">
+          </div>
+          <div class="export-bar">
+            <a id="exp-txt" class="btn btn-secondary" href="#" download>TXT</a>
+            <a id="exp-csv" class="btn btn-secondary" href="#" download>CSV (BOM)</a>
+            <a id="exp-json" class="btn btn-secondary" href="#" download>JSON</a>
+            <a id="exp-docx" class="btn btn-secondary" href="#" download>DOCX</a>
+            <a id="exp-zip" class="btn btn-primary" href="#" download>ZIP All</a>
+          </div>
+        </div>
+      </div>
+
+      <div id="thumb-grid" class="thumb-grid"></div>
+    </section>
+
+    <!-- REVIEW VIEW -->
+    <section id="view-review" class="view hidden">
+      <div class="card review-bar">
+        <div class="action-group wrap">
+          <button id="btn-rev-prev" class="btn btn-secondary" type="button">← Prev</button>
+          <span id="rev-position" class="pill">0 / 0</span>
+          <button id="btn-rev-next" class="btn btn-secondary" type="button">Next →</button>
+          <label class="inline-check">
+            <input id="chk-needs-review-only" type="checkbox"> Needs review only
+          </label>
+        </div>
+        <div class="action-group wrap">
+          <button id="btn-rev-copy" class="btn btn-secondary" type="button">Copy Text</button>
+          <a id="btn-rev-dl-txt" class="btn btn-secondary" href="#" download>Download TXT</a>
+          <button id="btn-rev-save" class="btn btn-primary" type="button">Save Edit</button>
+          <button id="btn-rev-delete" class="btn btn-danger-outline" type="button">Delete Image</button>
+        </div>
+      </div>
+
+      <div class="review-split">
+        <!-- Left: Image Viewer -->
+        <div class="card viewer-card">
+          <div class="viewer-toolbar">
+            <span id="rev-filename" class="mono"></span>
+            <div class="action-group">
+              <button id="btn-zoom-out" class="btn btn-ghost" type="button">−</button>
+              <button id="btn-zoom-reset" class="btn btn-ghost" type="button">100%</button>
+              <button id="btn-zoom-in" class="btn btn-ghost" type="button">+</button>
+              <button id="btn-rotate-left" class="btn btn-ghost" type="button">↺ 90°</button>
+              <button id="btn-rotate-right" class="btn btn-ghost" type="button">↻ 90°</button>
+            </div>
+          </div>
+          <div id="viewer-canvas" class="viewer-canvas">
+            <img id="rev-image" alt="Selected screenshot" draggable="false">
+          </div>
+          <div id="rev-chrome-meta" class="meta-strip"></div>
+        </div>
+
+        <!-- Right: Editable Text, Flagged Lines, Engines & Re-run -->
+        <div class="card editor-card">
+          <div class="editor-head">
+            <div class="badge-row" id="rev-badges"></div>
+            <p id="rev-selection-reason" class="hint"></p>
+          </div>
+
+          <label for="rev-textarea" class="field-label">Extracted Text (Tamil NFC)</label>
+          <textarea id="rev-textarea" class="tamil-editor" rows="11"></textarea>
+
+          <div class="panel-sub">
+            <h3>Flagged Lines (click to jump)</h3>
+            <div id="rev-flagged-lines" class="flagged-list"></div>
+          </div>
+
+          <div class="panel-sub">
+            <h3>Engine Outputs (click to switch)</h3>
+            <div id="rev-engines-list" class="engines-list"></div>
+          </div>
+
+          <div id="rev-hidden-noise-wrap" class="panel-sub hidden">
+            <h3>Hidden Noise Lines (preserved)</h3>
+            <pre id="rev-hidden-noise" class="mono small-pre"></pre>
+          </div>
+
+          <details class="rerun-panel">
+            <summary>Re-run OCR on This Image</summary>
+            <div class="rerun-grid">
+              <label>Mode
+                <select id="rev-opt-mode">
+                  <option value="content_only">Content only</option>
+                  <option value="everything">Include everything visible</option>
+                </select>
+              </label>
+              <label>Preset
+                <select id="rev-opt-preset">
+                  <option value="auto">Auto</option>
+                  <option value="screenshot">Screenshot</option>
+                  <option value="photo">Photo / Scan</option>
+                </select>
+              </label>
+              <label>Top Crop %
+                <input id="rev-opt-top" type="number" min="0" max="45" step="0.5" placeholder="auto">
+              </label>
+              <label>Bottom Crop %
+                <input id="rev-opt-bottom" type="number" min="0" max="45" step="0.5" placeholder="auto">
+              </label>
+              <label class="inline-check">
+                <input id="rev-opt-merge" type="checkbox" checked> Merge wrapped lines
+              </label>
+              <label class="inline-check">
+                <input id="rev-opt-noise" type="checkbox"> Hide noise lines
+              </label>
+            </div>
+            <button id="btn-rev-rerun" class="btn btn-primary" type="button">Re-run OCR</button>
+          </details>
+        </div>
+      </div>
+    </section>
+
+    <!-- SETTINGS VIEW -->
+    <section id="view-settings" class="view hidden">
+      <div class="card settings-card">
+        <h2>OCR &amp; Processing Settings</h2>
+        <p class="hint">Applied to new batches (and saved locally in your browser).</p>
+
+        <div class="settings-grid">
+          <label>Chrome Extraction Mode
+            <select id="set-chrome-mode">
+              <option value="content_only">Content only (exclude status bar, header, bottom nav, counter)</option>
+              <option value="everything">Include everything visible</option>
+            </select>
+          </label>
+
+          <label>Image Preset
+            <select id="set-preset">
+              <option value="auto">Auto-detect (Recommended)</option>
+              <option value="screenshot">Clean Screenshot</option>
+              <option value="photo">Camera Photo / Scan</option>
+            </select>
+          </label>
+
+          <label>Confidence Review Threshold (0–100)
+            <input id="set-conf-threshold" type="number" min="0" max="100" value="70">
+          </label>
+
+          <label>Worker Pool Count (1–4)
+            <input id="set-worker-count" type="number" min="1" max="4" value="2">
+          </label>
+
+          <label>Manual Top Crop % (blank = auto)
+            <input id="set-crop-top" type="number" min="0" max="45" step="0.5" placeholder="auto">
+          </label>
+
+          <label>Manual Bottom Crop % (blank = auto)
+            <input id="set-crop-bottom" type="number" min="0" max="45" step="0.5" placeholder="auto">
+          </label>
+        </div>
+
+        <div class="checkbox-col">
+          <label class="inline-check"><input id="set-tesseract" type="checkbox" checked> Enable Tesseract (tam+eng, tessdata_best)</label>
+          <label class="inline-check"><input id="set-easyocr" type="checkbox" checked> Enable EasyOCR (ta+en)</label>
+          <label class="inline-check"><input id="set-merge" type="checkbox" checked> Merge wrapped lines into paragraphs</label>
+          <label class="inline-check"><input id="set-hide-noise" type="checkbox"> Hide pure-noise lines (always stored separately)</label>
+        </div>
+
+        <div class="vision-box">
+          <h3>Optional Vision AI (OFF by default)</h3>
+          <p id="vision-status-hint" class="hint"></p>
+          <label class="inline-check">
+            <input id="set-vision-ai" type="checkbox"> Enable Vision AI for this batch
+          </label>
+          <label class="inline-check">
+            <input id="set-vision-consent" type="checkbox">
+            I explicitly consent that batch images will be sent to the configured external Vision AI service.
+          </label>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <script src="/static/js/app.js"></script>
+</body>
+</html>

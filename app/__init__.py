@@ -1,0 +1,1 @@
+"""TamilOCR Batch application package."""

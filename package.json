@@ -1,0 +1,13 @@
+{
+  "name": "tamil-screenshot-ocr",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "ocr": "node tamil_ocr.mjs"
+  },
+  "dependencies": {
+    "docx": "^9.5.1",
+    "sharp": "^0.34.1"
+  }
+}
